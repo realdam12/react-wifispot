@@ -1,12 +1,10 @@
-
-import { Routes, Route, Navigate } from "react-router-dom"
-import Layout from "../components/Layout"
-import MapPage from "../pages/MapPage"
-import FavoritesPage from "../pages/FavoritesPage"
-import AboutPage from "../pages/AboutPage"
-import { FavoritesProvider } from "../contexts/FavoritesContext"
+import { Routes, Route, Navigate } from 'react-router-dom'
+import Layout from '../components/Layout'
+import MapPage from '../pages/MapPage'
+import FavoritesPage from '../pages/FavoritesPage'
+import AboutPage from '../pages/AboutPage'
+import { FavoritesProvider } from '../contexts/FavoritesContext'
 function App() {
-
   return (
     <FavoritesProvider>
       <Routes>
@@ -21,5 +19,4 @@ function App() {
     </FavoritesProvider>
   )
 }
-
 export default App

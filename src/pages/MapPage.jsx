@@ -1,134 +1,66 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import { useEffect,useMemo,useState } from 'react'
 import MapView from '../components/MapView'
-import wifiData from '../assets/wifi.json'
+import Icon from '../components/Icon'
+import { CATEGORIES,foodSpots,formatPrice,searchFoodSpots } from '../data/foodSpots'
 import { useLocation } from 'react-router-dom'
 import { useFavoritesContext } from '../contexts/FavoritesContext'
-import { isSameSpot } from '../hooks/useFavorites'
 const MapPage = () => {
-  const [input, setInput] = useState('')
-  const [q, setQ] = useState('')
-  const [selectedSpot, setSelectedSpot] = useState(null)
-
+  const [input,setInput] = useState('')
+  const [category,setCategory] = useState('전체')
+  const [selectedSpot,setSelectedSpot] = useState(null)
   const { state } = useLocation()
-  const { toggle, isFavorite } = useFavoritesContext()
-
+  const { toggle,isFavorite } = useFavoritesContext()
   useEffect(() => {
     if (state?.selectedSpot) {
-      setSelectedSpot(state.selectedSpot)
+      const spot = foodSpots.find(item => item.id === state.selectedSpot.id)
+      if (spot) { setInput(''); setCategory('전체'); setSelectedSpot(spot) }
     }
-  }, [state?.selectedSpot])
-
-
-  const filtered = useMemo(() => {
-    const keyword = q.trim()
-
-    if (!keyword) return wifiData.slice(0, 50)
-
-    return wifiData
-      .filter((x) =>
-        (x.name + " " + x.detail)
-          .toLowerCase()
-          .includes(keyword.toLowerCase())
-      ).slice(0, 50)
-
-
-  }, [q])
-
-  const isSameSpot = (a, b) => {
-    a?.name == b?.name &&
-      a?.lat == b?.lat &&
-      a?.lng == b?.lng
-  }
-
-  const spotsToShow = useMemo(() => {
-    if (!selectedSpot) return filtered
-
-    if (filtered.some((f) => isSameSpot(f, selectedSpot))) {
-      return filtered
-    }
-    return [selectedSpot, ...filtered]
-  }, [filtered, selectedSpot])
-
-
-  const onClickSearch = () => {
-    setQ(input)
-    setInput('')
-  }
+  },[state?.selectedSpot])
+  const filtered = useMemo(() => searchFoodSpots(input,category),[input,category])
+  const onSearch = value => { setInput(value); setSelectedSpot(null) }
   return (
-    <div className='grid gap-4 lg:h-[calc(100vh-2rem)] lg:grid-cols-[360px_minmax(0,1fr)]'>
-      <section className='flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm'>
-        <div className='border-b border-slate-100 px-5 py-3'>
-          <h1 className='text-base font-bold'>Map</h1>
-          <p className='text-xs text-slate-500'>마커나 목록을 누르면 위치를 보여줘요</p>
+    <div className="map-shell">
+      <aside className="food-panel" aria-label="업소 목록 및 검색">
+        <div className="panel-head">
+          <p className="eyebrow">OLIVE MARKET / FOOD MAP</p>
+          <h1>우리 동네,<br/>착한 한 끼.</h1>
+          <p className="intro">착한가격업소와 로컬푸드를 한눈에 찾아보세요.</p>
+          <div className="search-field">
+            <Icon name="search" size={19}/>
+            <input type="search" aria-label="업소 검색" value={input} onChange={e => onSearch(e.target.value)} placeholder="상호명, 주소, 메뉴 검색"/>
+            <button type="button" className="reset-button" onClick={() => {onSearch('');setCategory('전체')}}>초기화</button>
+          </div>
+          <div className="filter-list" aria-label="음식 업종 필터">
+            {CATEGORIES.map(name => <button key={name} type="button" aria-pressed={category === name} onClick={() => {setCategory(name);setSelectedSpot(null)}} className={'filter-chip' + (category === name ? ' active' : '')}>{name}</button>)}
+          </div>
         </div>
-        <div className='grid h-[45vh]  lg:h-auto lg:flex-1'>
-          <MapView selectedSpot={selectedSpot} spots={spotsToShow} />
-        </div>
-      </section>
-      <aside className='flex min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:order-first'>
-        <div className='px-5 pt-4'>
-          <h2 className='text-base font-bold'>Wifi Spot</h2>
-          <p className='mt-1 text-xs text-slate-500'>
-            전체 {wifiData.length.toLocaleString()}건 중
-            <b className='text-blue-600'>
-              {filtered.length}
-            </b>
-            건 표시
-          </p>
-        </div>
-        <div className='flex gap-2 border-b border-slate-100 px-5 py-3'>
-          <input type="text"
-            value={input}
-            onKeyDown={(e) => e.key === 'Enter' && onClickSearch()}
-            onChange={(e) => {
-              setInput(e.target.value)
-              setQ(e.target.value)     // 칠 때마다 바로 검색
-            }}
-            placeholder='장소나 이름을 검색하세요' className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10" />
-          <button className="shrink-0 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700" onClick={onClickSearch}>검색</button>
-        </div>
-        <ul className="max-h-[60vh] flex-1 space-y-2 overflow-auto p-3 lg:max-h-none">
-          {filtered.map((item, idx) => (
-            <li
-              onClick={() => setSelectedSpot(item)}
-              key={idx}
-              className={`cursor-pointer rounded-xl border p-3 transition ${selectedSpot?.name === item.name
-                ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20'
-                : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                }`}>
-              <div className='min-w-0'>
-                <div className='truncate text-sm font-semibold'>
-                  {item.name}
-                </div>
-                <div className='mt-0.5 truncate text-xs text-slate-500'>
-                  {item.detail}
-                </div>
-                <div className='mt-2 flex flex-wrap items-center gap-1.5 text-[11px]'>
-                  {item.category && (
-                    <span className='rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600'>{item.category}</span>
-                  )}
-                  {item.phone && (
-                    <span className='rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600'>{item.phone}</span>
-                  )}
-                </div>
-
-              </div>
-              <span
-                onClick={(e) => { e.stopPropagation(); toggle(item); }}
-                className={`flex h-8 w-8 shrink-0 cursor-pointer select-none items-center justify-center rounded-full text-lg transition hover:bg-rose-50 ${isFavorite(item) ? 'text-rose-500' : 'text-slate-300 hover:text-rose-400'
-                  }`}
-                role="button"
-                aria-label={isFavorite(item) ? '즐겨찾기 해제' : '즐겨찾기 추가'}
-              >
-                {isFavorite(item) ? '❤' : '♡'}
-              </span>
-            </li>
-          ))}
-
+        <div className="result-count" aria-live="polite"><span>전체 {foodSpots.length}건 중 <b>{filtered.length}</b>건</span><span>업소 목록</span></div>
+        <ul className="spot-list">
+          {filtered.length === 0 && <li className="empty-state">검색 결과가 없어요.</li>}
+          {filtered.map(item => {
+            const favorite = isFavorite(item)
+            return (
+              <li key={item.id} className={'spot-card' + (selectedSpot?.id === item.id ? ' selected' : '')}>
+                <button type="button" onClick={() => setSelectedSpot(item)} className="spot-select" aria-pressed={selectedSpot?.id === item.id}>
+                  <span className={'spot-type' + (item.category === '로컬푸드' ? ' local' : '')}><Icon name={item.category === '로컬푸드' ? 'leaf' : 'food'} size={13}/>{item.category === '로컬푸드' ? item.source : <>{item.category}<span className="type-separator">·</span>{item.source}</>}</span>
+                  <span className="spot-name">{item.name}</span>
+                  <span className="spot-address"><Icon name="pin" size={13}/><span>{item.detail || '-'}</span></span>
+                  {item.phone && <span className="spot-phone">{item.phone}</span>}
+                  {item.menus.length > 0 && <span className="spot-prices">{item.menus.map((menu,i) => <span key={i} className="price-row"><span>{menu.name}</span><b>{formatPrice(menu.price)}</b></span>)}</span>}
+                  {item.dataDate && <span className="data-date">자료 기준 {item.dataDate.slice(0,4)}년 {item.dataDate.slice(4)}월</span>}
+                </button>
+                <button type="button" onClick={() => toggle(item)} aria-label={favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'} aria-pressed={favorite} className={'favorite-button' + (favorite ? ' saved' : '')}><Icon name="heart" size={19} filled={favorite}/></button>
+              </li>
+            )
+          })}
         </ul>
       </aside>
+      <section className="map-panel" aria-label="음식 지도">
+        <div className="map-head"><h2>음식 지도</h2><div className="map-legend"><span><i className="legend-dot"/>착한가격업소</span><span><i className="legend-dot local"/>로컬푸드</span></div></div>
+        <div className="map-body"><MapView selectedSpot={selectedSpot} spots={filtered} /></div>
+        <div className="map-foot"><span>공개 데이터 기반 · 가격은 방문 전 확인해 주세요.</span><span>착한 한 끼</span></div>
+      </section>
     </div>
   )
 }
-
 export default MapPage

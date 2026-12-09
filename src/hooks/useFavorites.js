@@ -1,76 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react'
-
-
-const STORAGE_KEY = 'wifi-spot-favorites'
-
+import { useCallback, useEffect, useState } from 'react'
+const STORAGE_KEY = 'food-map-favorites-v1'
 const getStoredFavorites = () => {
-    try {
-        const raw = localStorage.getItem(STORAGE_KEY)
-
-        return raw ? JSON.parse(raw) : []
-    } catch (error) {
-        return []
-    }
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
+    return Array.isArray(data) ? data.filter(spot => spot?.id) : []
+  } catch { return [] }
 }
-
-export const isSameSpot = (a, b) => (
-
-    a?.name == b?.name &&
-    a?.lat == b?.lat &&
-    a?.lng == b?.lng
-
-)
-
-
+export const isSameSpot = (a,b) => Boolean(a?.id && a.id === b?.id)
 const useFavorites = () => {
-
-    const [favorites, setFavorites] = useState(getStoredFavorites)
-
-    useEffect(() => {
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify(favorites)
-        )
-    }, [favorites])
-
-
-    const add = useCallback((spot) => {
-
-        setFavorites((prev) => {
-            if (prev.some((f) => isSameSpot(f, spot))) return prev
-            return [...prev, spot]
-        })
-
-    }, [])
-
-    const remove = useCallback((spot) => {
-        setFavorites((prev) => {
-            return prev.filter((f) => !isSameSpot(f, spot))
-        })
-    }, [])
-
-    const toggle = useCallback((spot) => {
-        setFavorites((prev) => {
-            const exists = prev.some((f) => isSameSpot(f, spot))
-
-            if (exists) {
-                return prev.filter((f) =>
-                    !isSameSpot(f, spot))
-            }
-
-            return [...prev, spot]
-        })
-
-    }, [])
-
-    const isFavorite = useCallback((spot) => {
-        return favorites.some((f) => isSameSpot(f, spot))
-    }, [favorites])
-
-
-
-
-    return { favorites, add, remove, toggle, isFavorite }
+  const [favorites,setFavorites] = useState(getStoredFavorites)
+  useEffect(() => { try { localStorage.setItem(STORAGE_KEY,JSON.stringify(favorites)) } catch { /* storage unavailable */ } },[favorites])
+  const add = useCallback(spot => setFavorites(prev => prev.some(f => isSameSpot(f,spot)) ? prev : [...prev,spot]),[])
+  const remove = useCallback(spot => setFavorites(prev => prev.filter(f => !isSameSpot(f,spot))),[])
+  const toggle = useCallback(spot => setFavorites(prev => prev.some(f => isSameSpot(f,spot)) ? prev.filter(f => !isSameSpot(f,spot)) : [...prev,spot]),[])
+  const isFavorite = useCallback(spot => favorites.some(f => isSameSpot(f,spot)),[favorites])
+  return { favorites, add, remove, toggle, isFavorite }
 }
-
 export default useFavorites
