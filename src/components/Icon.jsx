@@ -8,6 +8,9 @@ const paths = {
   target: <><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></>,
   plus: <path d="M12 5v14M5 12h14"/>,
   minus: <path d="M5 12h14"/>,
+  chevronDown: <path d="m6 9 6 6 6-6"/>,
+  navigation: <path d="m3 11 18-8-8 18-3-7-7-3Z"/>,
+  external: <><path d="M13 5h6v6M19 5l-9 9"/><path d="M19 13v6H5V5h6"/></>,
   leaf: <><path d="M20 4C9 3 4 8 5 14c1 5 7 6 11 1 3-4 4-11 4-11Z"/><path d="M3 21 15 9"/></>,
 }
 export default function Icon({name,size=20,filled=false}) {

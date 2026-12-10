@@ -31,6 +31,29 @@ const getPosition = (spot,geocoder,kakao) => {
   }
   return coordinateCache.get(spot.detail)
 }
+// Kakao directions from main, with address lookup for food spots.
+export const getDirectionUrl = (spot) => validCoords(spot.lat,spot.lng)
+  ? `https://map.kakao.com/link/to/${encodeURIComponent(spot.name)},${Number(spot.lat)},${Number(spot.lng)}`
+  : `https://map.kakao.com/link/search/${encodeURIComponent([spot.detail,spot.name].filter(Boolean).join(' '))}`
+
+export const handleDirectionClick = async (event,spot) => {
+  if (validCoords(spot.lat,spot.lng) || !spot.detail || !window.kakao?.maps?.services?.Geocoder ||
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return
+  const tab = window.open('about:blank','_blank')
+  if (!tab) return
+  event.preventDefault()
+  tab.opener = null
+  tab.document.title = '카카오맵 길찾기'
+  tab.document.body.textContent = '주소를 확인하고 있습니다…'
+  const kakao = window.kakao
+  let destination = getDirectionUrl(spot)
+  try {
+    const coords = await getPosition(spot,new kakao.maps.services.Geocoder(),kakao)
+    if (coords) destination = getDirectionUrl({...spot,...coords})
+  } catch { /* Use place search when geocoding fails. */ }
+  if (!tab.closed) tab.location.replace(destination)
+}
+
 const makeInfo = (spot,fav) => {
   const root = document.createElement('div')
   root.className = 'map-popup'
@@ -45,6 +68,14 @@ const makeInfo = (spot,fav) => {
   line(spot.detail || '주소 정보 없음','popup-address')
   if (spot.phone) line(spot.phone,'popup-address')
   for (const menu of spot.menus) line(menu.name + ' · ' + formatPrice(menu.price),'popup-price')
+  const direction = document.createElement('a')
+  direction.className = 'direction-link popup-direction'
+  direction.href = getDirectionUrl(spot)
+  direction.target = '_blank'
+  direction.rel = 'noopener noreferrer'
+  direction.textContent = '길찾기 ↗'
+  direction.setAttribute('aria-label',spot.name + ' 길찾기 (새 탭)')
+  root.appendChild(direction)
   return root
 }
 
@@ -90,8 +121,9 @@ const MapView = ({selectedSpot,spots}) => {
       const marker=new kakao.maps.Marker({position,map,image})
       const onClick=() => {
         if (!infoRef.current) return
-        infoRef.current.setContent(makeInfo(spot,favoriteRef.current(spot)))
-        infoRef.current.open(map,marker);openSpotRef.current=spot
+        const resolvedSpot = {...spot,...coords}
+        infoRef.current.setContent(makeInfo(resolvedSpot,favoriteRef.current(spot)))
+        infoRef.current.open(map,marker);openSpotRef.current=resolvedSpot
       }
       kakao.maps.event.addListener(marker,'click',onClick)
       markers.set(spot.id,{marker,onClick});bounds.extend(position)
@@ -136,8 +168,10 @@ const MapView = ({selectedSpot,spots}) => {
     if (!entry) {if(!status.loading)setSelectedMissing(true);return}
     const map=mapInstanceRef.current, {marker}=entry
     map.setCenter(marker.getPosition());map.setLevel(3)
-    infoRef.current?.setContent(makeInfo(selectedSpot,favoriteRef.current(selectedSpot)))
-    infoRef.current?.open(map,marker);openSpotRef.current=selectedSpot
+    const position=marker.getPosition()
+    const resolvedSpot={...selectedSpot,lat:position.getLat(),lng:position.getLng()}
+    infoRef.current?.setContent(makeInfo(resolvedSpot,favoriteRef.current(selectedSpot)))
+    infoRef.current?.open(map,marker);openSpotRef.current=resolvedSpot
   },[ready,selectedSpot,status.loading,status.version])
   const fitAll = () => {
     const map=mapInstanceRef.current
@@ -154,13 +188,11 @@ const MapView = ({selectedSpot,spots}) => {
   return (
     <div className="live-map">
       <div ref={mapRef} className="kakao-canvas"/>
-      {!ready && <div className="map-loading"><div className="map-loading-title">{error?'지도를 불러오지 못했어요':'지도를 불러오는 중...'}</div>{error && <p className="map-loading-detail">{error.message}<br/>.env의 카카오 키와 개발자 콘솔의 도메인 및 지도 사용 설정을 확인해 주세요.</p>}</div>}
       {ready && <div className="map-tools" aria-label="지도 조작">
         <button type="button" onClick={fitAll} aria-label="검색 결과 전체 보기" title="검색 결과 전체 보기"><Icon name="target" size={21}/></button>
         <button type="button" onClick={() => zoom(-1)} aria-label="지도 확대"><Icon name="plus" size={22}/></button>
         <button type="button" onClick={() => zoom(1)} aria-label="지도 축소"><Icon name="minus" size={22}/></button>
       </div>}
-      {ready && (status.loading || status.failed>0 || selectedMissing) && <div className="map-status">{status.loading?'업소 주소를 지도 좌표로 변환하는 중...':selectedMissing?'선택한 업소의 지도 위치를 찾지 못했어요.':'주소 또는 좌표가 확인되지 않은 업소 '+status.failed+'건은 목록에서만 확인할 수 있어요.'}</div>}
     </div>
   )
 }
