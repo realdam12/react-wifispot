@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import MapView from '../components/MapView'
+import MapView,{getDirectionUrl} from '../components/MapView'
 import wifiData from '../assets/wifi.json'
 import { useLocation } from 'react-router-dom'
 import { useFavoritesContext } from '../contexts/FavoritesContext'
@@ -122,6 +122,7 @@ const MapPage = () => {
               >
                 {isFavorite(item) ? '❤' : '♡'}
               </span>
+              <a href={getDirectionUrl(item)} rel="noreferror"  class="mt-2 inline-block rounded bg-yellow-300 px-2 py-0.5 text-xs font-semibold text-slate-900"></a>
             </li>
           ))}
 
